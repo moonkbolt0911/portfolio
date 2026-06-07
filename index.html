@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- 은은하게 떠다니는 배경 조명 -->
+  <div class="ambient-light"></div>
+
+  <!-- 배경음악 -->
+  <audio id="bgm" src="assets/%EC%9D%8C%EC%9B%90.mp4" loop preload="auto"></audio>
+
+  <!-- 소리 조절 패널 -->
+  <div class="sound-panel" id="soundPanel">
+    <button class="sound-btn" id="soundBtn">SOUND</button>
+    <input type="range" class="sound-slider" id="soundSlider" min="0" max="1" step="0.01" value="1">
+  </div>
+
+  <div class="stage">
+    <div class="key-card" id="keyCard">
+
+      <!-- 처음으로 돌아가기 -->
+      <button class="restart-btn" id="restartBtn">START OVER</button>
+
+      <!-- 리셉션 -->
+      <div class="reception" id="reception">
+        <video
+          class="rc-video"
+          id="rcVideo"
+          src="assets/%EC%9D%8C%EC%84%B1%20%EC%A0%81%EC%9A%A9.mp4"
+          playsinline
+          preload="auto"
+        ></video>
+        <div class="rc-overlay" id="rcOverlay">
+          <div class="rc-checkin-wrap">
+            <div class="rc-checkin-rule"></div>
+            <button class="rc-checkin" id="checkInBtn">CHECK IN</button>
+            <div class="rc-checkin-rule"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 영상 종료 후 키 레이어 -->
+      <div class="keys-layer" id="keysLayer"></div>
+
+      <!-- TV 화면 필터 효과 -->
+      <div class="tv-overlay"></div>
+
+      <!-- 팝업 -->
+      <div class="popup" id="popup">
+        <button class="popup__close" id="popupClose">&#215;</button>
+        <div class="popup__inner">
+          <div class="popup__video-wrap">
+            <video class="popup__video" id="popupVideo" playsinline></video>
+            <div class="popup__controls">
+              <button class="popup__play" id="popupPlay" aria-label="재생/일시정지">▶</button>
+              <input type="range" class="popup__seek" id="popupSeek" min="0" max="100" value="0" step="0.01">
+            </div>
+          </div>
+          <div class="popup__info">
+            <span class="popup__num" id="popupNum"></span>
+            <h2 class="popup__title" id="popupTitle"></h2>
+            <p class="popup__desc" id="popupDesc"></p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

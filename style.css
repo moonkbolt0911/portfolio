@@ -1,0 +1,699 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+@font-face {
+  font-family: 'MovesCabse';
+  src: url('assets/MovesCabse-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #CF9E64;
+  background-image:
+    /* 은은한 호텔 벽지 트렐리스 패턴 */
+    repeating-linear-gradient(55deg,  rgba(110, 70, 30, 0.05) 0px, rgba(110, 70, 30, 0.05) 1px, transparent 1px, transparent 46px),
+    repeating-linear-gradient(-55deg, rgba(110, 70, 30, 0.05) 0px, rgba(110, 70, 30, 0.05) 1px, transparent 1px, transparent 46px),
+    /* 종이 질감 */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)' opacity='0.09'/%3E%3C/svg%3E");
+  background-size: auto, auto, 200px 200px;
+}
+
+/* ── 소리 조절 패널 (카드 위 여백) ── */
+.sound-panel {
+  position: fixed;
+  top: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  z-index: 300;
+}
+
+.sound-btn {
+  background: none;
+  border: 1px solid rgba(90, 56, 22, 0.3);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: 'MovesCabse';
+  font-size: clamp(0.32rem, 0.55vw, 0.45rem);
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: rgba(90, 56, 22, 0.55);
+  padding: 0.55em 1.1em;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.sound-btn:hover {
+  color: rgba(90, 56, 22, 0.85);
+  border-color: rgba(90, 56, 22, 0.5);
+}
+
+.sound-btn.muted {
+  color: rgba(90, 56, 22, 0.35);
+  border-color: rgba(90, 56, 22, 0.2);
+}
+
+.sound-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: clamp(46px, 6vw, 84px);
+  height: 2px;
+  background: rgba(90, 56, 22, 0.25);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.sound-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(90, 56, 22, 0.7);
+  cursor: pointer;
+}
+
+.sound-slider::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(90, 56, 22, 0.7);
+  cursor: pointer;
+}
+
+/* ── 처음으로 돌아가기 버튼 (카드 안쪽 좌측 하단) ── */
+.restart-btn {
+  position: absolute;
+  bottom: 5%;
+  left: 5%;
+  background: none;
+  border: 1px solid rgba(230, 213, 176, 0.4);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: 'MovesCabse';
+  font-size: clamp(0.3rem, 0.5vw, 0.4rem);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(230, 213, 176, 0.75);
+  padding: 0.55em 1.2em;
+  z-index: 150;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease, color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+/* 체크인 후에만 표시 */
+.restart-btn.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.restart-btn:hover {
+  color: rgba(255, 240, 210, 0.95);
+  border-color: rgba(230, 213, 176, 0.7);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* ── 떠다니는 배경 조명 ── */
+.ambient-light {
+  position: fixed;
+  inset: -25%;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 32% 38%, rgba(255, 226, 180, 0.4), transparent 46%),
+    radial-gradient(circle at 70% 66%, rgba(255, 202, 142, 0.28), transparent 50%);
+  filter: blur(70px);
+  mix-blend-mode: soft-light;
+  animation: ambient-drift 30s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-drift {
+  0%   { transform: translate(0%, 0%) scale(1); }
+  50%  { transform: translate(5%, -4%) scale(1.1); }
+  100% { transform: translate(-4%, 5%) scale(1); }
+}
+
+.stage {
+  position: relative;
+  z-index: 2;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── 카드 ── */
+.key-card {
+  position: relative;
+  height: 67vh;
+  aspect-ratio: 16 / 9;
+  max-width: 90vw;
+  overflow: hidden;
+  border-radius: 40px;
+  background: #000;
+  box-shadow: 0 10px 40px rgba(80, 50, 10, 0.3);
+}
+
+/* ════════════════════════════════
+   리셉션
+════════════════════════════════ */
+.reception {
+  position: absolute;
+  inset: 0;
+}
+
+.rc-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+  filter: blur(18px) brightness(0.6);
+  transition: filter 1.4s ease, transform 1.4s ease;
+}
+
+.rc-video.unblurred {
+  filter: blur(0px) brightness(1);
+  transform: scale(1.12);
+}
+
+/* 키가 등장한 뒤 화면에 커서를 올리면 흑백으로 */
+.key-card.keys-active:hover .rc-video.unblurred {
+  filter: blur(0px) brightness(1) grayscale(1);
+}
+
+.rc-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.6s ease 0.3s;
+}
+
+.rc-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rc-checkin-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9em;
+}
+
+.rc-checkin-rule {
+  width: 32px;
+  height: 1px;
+  background: rgba(230, 213, 176, 0.45);
+}
+
+.rc-checkin {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: 'MovesCabse';
+  font-size: clamp(0.45rem, 0.85vw, 0.7rem);
+  letter-spacing: 0.55em;
+  color: rgba(230, 213, 176, 0.85);
+  text-transform: uppercase;
+  padding: 0.3em 0.2em;
+  transition: color 0.3s ease, letter-spacing 0.4s ease;
+}
+
+.rc-checkin:hover {
+  color: #fff;
+  letter-spacing: 0.7em;
+}
+
+/* ════════════════════════════════
+   TV 화면 필터
+════════════════════════════════ */
+.tv-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  border-radius: inherit;
+  overflow: hidden;
+  animation: tv-glitch 26s steps(1, end) infinite;
+}
+
+/* 스캔라인 — 위에서 아래로 천천히 흐르는 애니메이션 */
+.tv-overlay::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0)    0px,
+    rgba(0, 0, 0, 0)    2px,
+    rgba(0, 0, 0, 0.08) 2px,
+    rgba(0, 0, 0, 0.08) 4px
+  );
+  mix-blend-mode: multiply;
+  animation: tv-scan 3.5s linear infinite;
+}
+
+@keyframes tv-scan {
+  from { transform: translateY(0); }
+  to   { transform: translateY(4px); }
+}
+
+/* 비네팅 (고정) */
+.tv-overlay::after {
+  content: '';
+  position: absolute;
+  inset: -2%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,0.4) 100%);
+}
+
+/* 약 26초 주기로 잠깐 지직거리며 신호가 흔들리는 듯한 글리치 */
+@keyframes tv-glitch {
+  0%, 96.2%, 100% {
+    transform: translate(0, 0);
+    filter: brightness(1) contrast(1) saturate(1);
+    opacity: 1;
+  }
+  96.3% {
+    transform: translate(-1.4%, 0.4%);
+    filter: brightness(1.5) contrast(1.35) saturate(0.5);
+    opacity: 0.82;
+  }
+  96.45% {
+    transform: translate(1.2%, -0.3%);
+    filter: brightness(0.78) contrast(1.25) saturate(1.4);
+    opacity: 1;
+  }
+  96.6% {
+    transform: translate(-0.6%, 0.5%);
+    filter: brightness(1.4) contrast(1.4) saturate(0.6);
+    opacity: 0.88;
+  }
+  96.75% {
+    transform: translate(0.8%, -0.2%);
+    filter: brightness(0.85) contrast(1.15) saturate(1.2);
+    opacity: 1;
+  }
+  96.9% {
+    transform: translate(0, 0);
+    filter: brightness(1) contrast(1) saturate(1);
+    opacity: 1;
+  }
+}
+
+/* ════════════════════════════════
+   키 레이어 (영상 종료 후)
+════════════════════════════════ */
+.keys-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.keys-layer.visible {
+  pointer-events: all;
+}
+
+/* 개별 키 */
+.key-item {
+  position: absolute;
+  left: 7%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(-50px);
+}
+
+.key-item.pop {
+  animation: key-slide-in 0.55s cubic-bezier(0.34, 1.3, 0.64, 1) forwards;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes key-slide-in {
+  0%   { opacity: 0; transform: translateX(-50px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+/* 이미지 키 */
+.key-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.key-img {
+  width: clamp(28px, 3.5vw, 50px);
+  height: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.7));
+  transition: filter 0.22s ease, transform 0.22s ease;
+}
+
+.key-item:hover .key-img {
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.7)) brightness(1.25);
+  transform: scale(1.1);
+}
+
+/* CSS로 그린 키 */
+.key-css {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 키 — 마름모 모양 본체 + 작게 매달린 빈티지 열쇠
+   색상은 CSS 변수로 정의되어 있어 나중에 손쉽게 바꿀 수 있음
+   (예: <div class="key-fob diamond" style="--fob-base:#3a4d3f; --fob-shade:#222f26;">) */
+.key-fob.diamond {
+  --fob-base:  #8c1f2a;
+  --fob-shade: #5a1015;
+  --fob-line:  rgba(241, 226, 201, 0.65);
+  width: clamp(30px, 3.6vw, 46px);
+  height: clamp(38px, 4.4vw, 56px);
+  position: relative;
+}
+
+/* 마름모 본체 (키 태그) */
+.fob-tag {
+  position: absolute;
+  inset: 12% 0 0 0;
+  background: linear-gradient(155deg, var(--fob-base) 0%, var(--fob-shade) 100%);
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  border: 1px solid var(--fob-line);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -4px 7px rgba(0, 0, 0, 0.35);
+}
+
+/* 매달린 고리 */
+.fob-ring {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24%;
+  height: 18%;
+  border-radius: 50%;
+  border: clamp(1px, 0.2vw, 1.6px) solid var(--fob-line);
+  background: transparent;
+  z-index: 1;
+}
+
+/* 키 번호 각인 */
+.fob-num {
+  position: absolute;
+  inset: 12% 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'MovesCabse', 'Georgia', serif;
+  font-size: clamp(0.32rem, 0.46vw, 0.42rem);
+  letter-spacing: 0.05em;
+  color: var(--fob-line);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  z-index: 1;
+}
+
+/* 마름모에 살짝 겹쳐 매달린 작은 빈티지 열쇠 (분리되지 않고 한 덩어리로 보이도록 겹침) */
+.fob-key {
+  position: absolute;
+  width: 44%;
+  height: 64%;
+  left: -10%;
+  top: 22%;
+  transform: rotate(-26deg);
+  transform-origin: top center;
+  z-index: 2;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+}
+
+/* 열쇠 손잡이 (보우) — 안쪽이 뚫린 클로버 모양: 고리 모양 4개가 겹쳐 가운데가 뚫려 보임 */
+.fob-key-bow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68%;
+  height: 46%;
+}
+
+.bow-leaf {
+  position: absolute;
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  border: clamp(1.2px, 0.2vw, 1.8px) solid #ecdab0;
+  background: radial-gradient(circle at 35% 32%, rgba(246, 231, 196, 0.4) 0%, rgba(205, 163, 106, 0.1) 58%, transparent 80%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.bow-leaf--tl { top: 0;    left: 0; }
+.bow-leaf--tr { top: 0;    right: 0; }
+.bow-leaf--bl { bottom: 0; left: 0; }
+.bow-leaf--br { bottom: 0; right: 0; }
+
+/* 열쇠 몸통 + 톱니 블레이드 */
+.fob-key::after {
+  content: '';
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24%;
+  height: 70%;
+  background: linear-gradient(to bottom, #cda36a 0%, #8a6534 60%, #5d4119 100%);
+  clip-path: polygon(
+    30% 0%, 70% 0%,
+    70% 60%, 100% 60%,
+    100% 76%, 70% 76%,
+    70% 100%, 30% 100%
+  );
+  box-shadow: inset 1px 0 1px rgba(255, 255, 255, 0.25);
+}
+
+/* 호버 시 분리되지 않고 전체가 함께 살짝 커짐 */
+.key-css {
+  transition: transform 0.25s ease;
+  transform-origin: center top;
+}
+
+.key-item:hover .key-css {
+  transform: scale(1.1);
+}
+
+.key-item:hover .fob-tag {
+  filter: brightness(1.15);
+}
+
+.key-item:hover .fob-key {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)) brightness(1.2);
+}
+
+/* 제목 라벨 — 키 오른쪽에 표시 */
+.key-label {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 28%;
+  white-space: nowrap;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-size: clamp(0.26rem, 0.44vw, 0.38rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(230, 213, 176, 0.9);
+  background: rgba(8, 6, 4, 0.72);
+  padding: 0.32em 0.7em;
+  border-radius: 2px;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.key-item:hover .key-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ════════════════════════════════
+   팝업
+════════════════════════════════ */
+.popup {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 4, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  z-index: 200;
+  border-radius: inherit;
+}
+
+.popup.open {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.popup__close {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  background: none;
+  border: none;
+  color: rgba(230, 213, 176, 0.4);
+  font-size: clamp(1rem, 2vw, 1.6rem);
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.2s ease, transform 0.2s ease;
+  z-index: 10;
+}
+
+.popup__close:hover {
+  color: rgba(230, 213, 176, 0.9);
+  transform: rotate(90deg);
+}
+
+.popup__inner {
+  display: flex;
+  width: 88%;
+  height: 78%;
+  gap: 5%;
+  align-items: center;
+}
+
+.popup__video-wrap {
+  position: relative;
+  flex: 1.4;
+  height: 100%;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+}
+
+/* 영상 재생/정지 + 타임라인 (커스텀, 최소한으로) */
+.popup__controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.7em 1.1em;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.popup__video-wrap:hover .popup__controls,
+.popup__video-wrap:focus-within .popup__controls {
+  opacity: 1;
+}
+
+.popup__play {
+  background: none;
+  border: none;
+  color: rgba(230, 213, 176, 0.85);
+  font-size: clamp(0.55rem, 0.95vw, 0.8rem);
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.2em 0.3em;
+  transition: color 0.2s ease;
+}
+
+.popup__play:hover {
+  color: #fff;
+}
+
+.popup__seek {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: rgba(230, 213, 176, 0.25);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.popup__seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(230, 213, 176, 0.9);
+  cursor: pointer;
+}
+
+.popup__seek::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(230, 213, 176, 0.9);
+  cursor: pointer;
+}
+
+.popup__video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.popup__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9em;
+  padding: 2% 0;
+}
+
+.popup__num {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-size: clamp(0.3rem, 0.55vw, 0.45rem);
+  letter-spacing: 0.3em;
+  color: rgba(184, 147, 90, 0.6);
+}
+
+.popup__title {
+  font-family: 'MovesCabse', 'Georgia', serif;
+  font-size: clamp(0.6rem, 1.2vw, 1rem);
+  font-weight: normal;
+  letter-spacing: 0.05em;
+  color: rgba(230, 213, 176, 0.9);
+  line-height: 1.4;
+}
+
+.popup__desc {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-size: clamp(0.35rem, 0.65vw, 0.55rem);
+  letter-spacing: 0.04em;
+  color: rgba(200, 185, 160, 0.5);
+  line-height: 1.8;
+}

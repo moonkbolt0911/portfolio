@@ -104,7 +104,7 @@ applyVolume(masterVolume);
 const POPUP_MIX     = 1.0;
 const CROSSFADE_MS  = 650;
 
-function fadeVolume(el, to, duration) {
+function fadeVolume(el, to, duration, onDone) {
   if (el._fadeRAF) cancelAnimationFrame(el._fadeRAF);
   const from  = el.volume;
   const start = performance.now();
@@ -115,6 +115,7 @@ function fadeVolume(el, to, duration) {
       el._fadeRAF = requestAnimationFrame(tick);
     } else {
       el._fadeRAF = null;
+      if (onDone) onDone();
     }
   }
   el._fadeRAF = requestAnimationFrame(tick);
@@ -126,11 +127,22 @@ function fadeVolume(el, to, duration) {
 const BGM_SKIP_INTRO = 1.4; // 음원 앞부분 공백 건너뛰기 (초)
 let bgmStarted  = false; // 재생이 실제로 시작된 상태
 let bgmStarting = false; // play() 응답을 기다리는 중 (중복 호출 방지)
+let bgmSeeked   = false; // 인트로 건너뛰기 탐색을 미리 끝냈는지
+
+/* 탐색(seek)은 재생 시작 시점이 아니라 메타데이터 로드 시점에 미리 끝내 둬서,
+   사용자가 처음 상호작용했을 때 곧바로 재생되도록 함 (탐색 버퍼링 지연 제거) */
+function prepBgmSeek() {
+  if (bgmSeeked || bgm.readyState < 1) return;
+  bgm.currentTime = BGM_SKIP_INTRO;
+  bgmSeeked = true;
+}
+bgm.addEventListener('loadedmetadata', prepBgmSeek);
+prepBgmSeek();
 
 function startBgm() {
   if (bgmStarted || bgmStarting) return;
   bgmStarting = true;
-  bgm.currentTime = BGM_SKIP_INTRO;
+  prepBgmSeek();
   bgm.play()
     .then(() => {
       bgmStarted  = true;
@@ -194,7 +206,7 @@ function openPopup(index) {
   popupVideo.play();
   popup.classList.add('open');
 
-  fadeVolume(bgm, 0, CROSSFADE_MS);
+  fadeVolume(bgm, 0, CROSSFADE_MS, () => { bgm.muted = true; });
   fadeVolume(popupVideo, masterVolume * POPUP_MIX, CROSSFADE_MS);
 }
 
@@ -206,7 +218,9 @@ function closePopup() {
 
   bgm.muted = (masterVolume === 0);
   if (bgm.paused) bgm.play().catch(() => {});
-  fadeVolume(bgm, masterVolume * BGM_MIX, CROSSFADE_MS);
+  fadeVolume(bgm, masterVolume * BGM_MIX, CROSSFADE_MS, () => {
+    bgm.muted = (masterVolume === 0);
+  });
 
   setTimeout(() => {
     popupVideo.pause();
